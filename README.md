@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # MindBridge Kids
 
 Arabic-first communication, social-practice, and emotional-awareness activities for children aged 6–12. The plan combines a Flutter app, FastAPI backend, a deterministic activity engine, constrained conversational AI/RAG, offline AAC/scenario packs, and evaluated optional speech/sign input.
@@ -39,3 +40,6 @@ The eight-month plan and first-month priorities are in [docs/requirements/ROADMA
 ## Development and safety
 
 See [DEVELOPMENT_GUIDELINES.md](DEVELOPMENT_GUIDELINES.md), [SECURITY.md](SECURITY.md), and [docs/architecture/README.md](docs/architecture/README.md). Never commit credentials, private child data, raw audio/video, sensitive datasets, local databases, or private model checkpoints. Raw child audio and video must not be stored by default.
+=======
+# MindBridge-Kids
+>>>>>>> ca36ea1 (Initial commit)
