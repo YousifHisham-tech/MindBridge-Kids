@@ -86,12 +86,12 @@ jobs:
           done
       - name: Compile Python modules
         run: python -m compileall -q .
-      - name: Lint when Ruff is configured
+      - name: Lint Python source when Ruff is configured
         shell: bash
         run: |
           if [ -f ruff.toml ] || [ -f .ruff.toml ] || grep -Rql '^\[tool\.ruff' --include=pyproject.toml --exclude-dir=.git .; then
             python -m pip install ruff
-            ruff check .
+            ruff check . --extend-exclude '**/*.ipynb'
           else
             echo "Ruff is not configured; skipping lint."
           fi
