@@ -1,6 +1,6 @@
 # API documentation
 
-Store the reviewed, versioned OpenAPI contract and API usage examples here. M3 owns the backend contract and should publish it by Month 2 (draft resource map in Month 1), early enough for mobile and AI teams to work independently. The endpoint list below is illustrative from the planning specification; it is not an implemented contract.
+The initial API is implemented in `backend/app` and served as OpenAPI at `/openapi.json` when the backend runs. M3 owns the reviewed, versioned contract and should publish it by Month 2 (draft resource map in Month 1). The endpoint list below remains a proposal; compare it with generated OpenAPI before building clients.
 
 ## Proposed resource map
 

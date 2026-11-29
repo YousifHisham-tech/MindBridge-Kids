@@ -6,7 +6,7 @@ Arabic-first communication, social-practice, and emotional-awareness activities 
 
 ## Repository status
 
-This repository is being prepared for a seven-member graduation project. At setup time, it contains the starter README and Flutter `.gitignore`; application modules, API contracts, and tests have not yet been added. The CI workflows skip modules that do not yet exist.
+This repository includes project-management documentation and an initial FastAPI backend under `backend/`. The Flutter client, AI/RAG provider integration, and test suite remain to be implemented; CI skips Flutter checks until a Flutter package exists.
 
 ## Planned layout
 
