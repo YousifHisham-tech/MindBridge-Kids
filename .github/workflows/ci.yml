@@ -99,7 +99,11 @@ jobs:
         shell: bash
         run: |
           if find . -type f \( -name 'test_*.py' -o -name '*_test.py' \) -not -path '*/.git/*' -print -quit | grep -q .; then
-            python -m pip install pytest
+            if [ -f backend/requirements-dev.txt ]; then
+              python -m pip install -r backend/requirements-dev.txt
+            else
+              python -m pip install pytest
+            fi
             pytest -q
           else
             echo "No Python test files found; skipping pytest."

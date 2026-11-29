@@ -2,14 +2,14 @@
 
 ## Current repository state
 
-The repository currently starts with the project README and Flutter-oriented ignore rules. Mobile, backend, AI, data, safety, and test modules are planned but are not scaffolded yet. Add a module when there is implementation work and a maintainer; CI skips modules without their manifests.
+The repository has an initial FastAPI backend in `backend/`; the Flutter app, AI provider integration, and tests remain to be implemented. CI skips Flutter checks until a package manifest exists.
 
 ## Prerequisites by module
 
 Install tools only for the module you are contributing to:
 
 - Mobile: Flutter SDK and Android toolchain; verify installation with `flutter doctor`. Survey target devices and choose the minimum OS in Month 1. Android is first; iOS depends on feasibility and available build/signing access.
-- Backend: Python 3.11 or the version declared by the backend manifest, plus PostgreSQL when the implementation requires it.
+- Backend: Python 3.11 or the version declared by the backend manifest, plus PostgreSQL when the implementation requires it. Follow [`backend/README.md`](backend/README.md) for local startup and API docs.
 - AI/research: use the Python version and dependencies declared by that module; follow dataset/model license and privacy requirements.
 - Git and a GitHub account with repository access.
 
