@@ -188,3 +188,4 @@ datasets/restricted/
 *.safetensors
 models/checkpoints/
 checkpoints/
+/intelligent-inputs/sign-recognition/Data collection & Investigation/Visualizations/
