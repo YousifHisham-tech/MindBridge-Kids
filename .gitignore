@@ -189,3 +189,4 @@ datasets/restricted/
 models/checkpoints/
 checkpoints/
 /intelligent-inputs/sign-recognition/Data collection & Investigation/Visualizations/
+/intelligent-inputs/sign-recognition/Data collection & Investigation/Data Product/video_keypoint_coordinates_translated_augmented.csv
