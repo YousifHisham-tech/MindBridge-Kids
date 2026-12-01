@@ -5,7 +5,6 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 
-
 MODULE = Path(__file__).parents[1] / "Production enviroment" / "main.py"
 SPEC = spec_from_file_location("live_sign_pipeline", MODULE)
 live_pipeline = module_from_spec(SPEC)
