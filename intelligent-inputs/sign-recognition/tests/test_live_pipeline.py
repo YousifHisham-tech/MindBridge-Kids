@@ -1,3 +1,4 @@
+from collections import deque
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from types import SimpleNamespace
@@ -64,7 +65,33 @@ def test_pose_without_enough_confident_model_keypoints_is_ignored():
     assert live_pipeline.extract_features(result, 640, 480) is None
 
 
-def test_camera_loop_predicts_once_per_sign_and_caps_sequences(monkeypatch, capsys):
+def test_pose_motion_overlay_draws_small_points_and_keeps_a_trail():
+    features, valid = live_pipeline.extract_features(_result(), 640, 480)
+    trails = [
+        deque(maxlen=live_pipeline.POSE_TRAIL_LENGTH)
+        for _ in live_pipeline.FEATURE_KEYPOINTS
+    ]
+    first_frame = np.zeros((480, 640, 3), dtype=np.uint8)
+    live_pipeline.draw_pose_motion(first_frame, (features, valid), trails)
+
+    moved_features = features.copy()
+    moved_features[0] += 0.05
+    second_frame = np.zeros_like(first_frame)
+    live_pipeline.draw_pose_motion(second_frame, (moved_features, valid), trails)
+
+    assert len(trails[0]) == 2
+    assert trails[0][0] != trails[0][1]
+    current_point = trails[0][-1]
+    assert current_point is not None
+    first_point = trails[0][0]
+    assert first_point is not None
+    assert tuple(second_frame[current_point[1], current_point[0]]) == (0, 255, 255)
+    trail_midpoint = ((first_point[0] + current_point[0]) // 2, current_point[1])
+    assert second_frame[trail_midpoint[1], trail_midpoint[0], 1] > 0
+    assert second_frame[trail_midpoint[1], trail_midpoint[0], 2] > 0
+
+
+def test_camera_loop_uses_rolling_motion_window_and_five_frame_stride(monkeypatch, capsys):
     class FakeCamera:
         def __init__(self):
             self.index = 0
@@ -105,7 +132,7 @@ def test_camera_loop_predicts_once_per_sign_and_caps_sequences(monkeypatch, caps
             return [result]
 
     camera = FakeCamera()
-    prediction_lengths = []
+    prediction_windows = []
     clock = iter(index * 0.1 for index in range(107))
 
     monkeypatch.setattr(live_pipeline, "load_classifier", lambda _device: object())
@@ -119,12 +146,17 @@ def test_camera_loop_predicts_once_per_sign_and_caps_sequences(monkeypatch, caps
         live_pipeline,
         "predict_word",
         lambda _model, sequence, _device: (
-            prediction_lengths.append(len(sequence)) or "sign",
+            prediction_windows.append(np.stack(sequence).copy()) or "sign",
             0.99,
         ),
     )
 
     live_pipeline.run_camera()
 
-    assert prediction_lengths == [50, 50]
-    assert capsys.readouterr().out.count("Predicted sign: sign") == 2
+    assert [len(window) for window in prediction_windows] == [30] * 10
+    for window_index in (0, 1, 2, 3, 5, 6, 7, 8):
+        np.testing.assert_array_equal(
+            prediction_windows[window_index + 1][:-5],
+            prediction_windows[window_index][5:],
+        )
+    assert capsys.readouterr().out.count("Predicted sign: sign") == 10

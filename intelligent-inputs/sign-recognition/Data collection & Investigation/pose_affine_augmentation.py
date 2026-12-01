@@ -101,12 +101,16 @@ def _distinct(candidate, accepted):
 
 
 def _safe_transform(x, y, width, height, pivot_x, pivot_y, requested_scale, requested_angle,
-                    margin_ratio, max_translation_ratio, rng, accepted, max_attempts, *, soften=False):
-    """Try sampled values, then smoothly soften them toward identity if needed."""
+                    margin_ratio, max_translation_ratio, rng, accepted, max_attempts, *,
+                    minimum_scale=1.0, soften=False):
+    """Try sampled values, then soften toward identity and contraction if needed."""
     candidates = [(requested_scale, requested_angle, False)]
     if soften:
         candidates += [(1 + (requested_scale - 1) * f, requested_angle * f, True)
                        for f in np.linspace(.95, 0, max_attempts - 1)]
+        if minimum_scale < 1:
+            candidates += [(scale, 0., True)
+                           for scale in np.linspace(1., minimum_scale, max_attempts + 1)[1:]]
     for scale, angle, adjusted in candidates:
         tx, ty = _apply_affine(x, y, pivot_x, pivot_y, scale, angle)
         dx_lo, dx_hi, dy_lo, dy_hi = _translation_bounds(
@@ -143,7 +147,8 @@ def _one_video(video_name, video_df, schema, seed, count, scale_min, scale_max, 
             try:
                 selected = _safe_transform(
                     x, y, width, height, pivot_x, pivot_y, requested_scale, requested_angle,
-                    margin_ratio, max_translation_ratio, rng, accepted, max_attempts, soften=True)
+                    margin_ratio, max_translation_ratio, rng, accepted, max_attempts,
+                    minimum_scale=scale_min, soften=True)
             except RuntimeError as error:
                 raise RuntimeError(f"Could not create augmentation {augmentation_id} for {video_name}") from error
         xa, ya, actual, adjusted, bounds = selected

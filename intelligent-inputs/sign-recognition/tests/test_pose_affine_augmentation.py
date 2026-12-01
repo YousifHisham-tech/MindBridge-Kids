@@ -91,6 +91,26 @@ def test_normalized_only_inputs_and_parallel_execution_are_consistent():
     assert serial.filter(regex=r"_(x|y)_norm$").le(1).all().all()
 
 
+def test_boundary_keypoints_fall_back_to_safe_contraction():
+    source = _source()
+    source["nose_y"] = 0.
+    source["left_wrist_y"] = 120.
+    source["nose_y_norm"] = 0.
+    source["left_wrist_y_norm"] = 1.
+
+    augmented, audit = pose_affine.augment_pose_affine(
+        source, augmentations_per_video=2, seed=2, scale_min=.9, scale_max=1.1,
+        rotation_min_deg=-5, rotation_max_deg=5, margin_ratio=.01, n_jobs=1)
+
+    assert len(augmented) == len(source) * 2
+    assert audit["feasibility_adjusted"].any()
+    assert audit["scale_factor"].between(.9, 1.1).all()
+    assert augmented.filter(regex=r"_(x|y)_norm$").ge(0).all().all()
+    assert augmented.filter(regex=r"_(x|y)_norm$").le(1).all().all()
+    assert augmented[["nose_y", "left_wrist_y"]].ge(1.2).all().all()
+    assert augmented[["nose_y", "left_wrist_y"]].le(118.8).all().all()
+
+
 def test_invalid_coordinate_schema_and_nonfinite_parameters_are_rejected():
     mismatch = _source().drop(columns=["left_wrist_x_norm", "left_wrist_y_norm"])
     try:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import time
+from collections import deque
 from pathlib import Path
 
 import cv2
@@ -21,10 +22,13 @@ CAMERA_FPS = 30
 MOTION_THRESHOLD = 0.01
 MIN_SEQUENCE_FRAMES = 30
 MAX_SEQUENCE_FRAMES = 30
+PREDICTION_STRIDE = 5
 IDLE_TIMEOUT_SECONDS = 1.5
 POST_PREDICTION_REARM_SECONDS = 0.4
 KEYPOINT_CONFIDENCE_THRESHOLD = 0.4
 MIN_CONFIDENT_KEYPOINTS = 6
+POSE_POINT_RADIUS = 2
+POSE_TRAIL_LENGTH = 12
 MODEL_INPUT_SIZE = 26
 HIDDEN_SIZE = 128
 NUM_LAYERS = 2
@@ -65,6 +69,10 @@ COCO_KEYPOINT_INDEX = {
 }
 FEATURE_KEYPOINT_INDICES = tuple(
     COCO_KEYPOINT_INDEX[name] for name in FEATURE_KEYPOINTS
+)
+POSE_CONNECTIONS = (
+    (0, 1), (1, 2), (1, 3), (1, 4), (3, 10), (4, 12),
+    (0, 5), (5, 8), (2, 6), (6, 7), (0, 9), (2, 11), (9, 11),
 )
 
 # LabelEncoder orders these class names alphabetically during training.
@@ -218,6 +226,63 @@ def has_significant_change(
     return bool(np.any(coordinate_changes[comparable] >= MOTION_THRESHOLD))
 
 
+def draw_pose_motion(
+    frame: np.ndarray,
+    detected: tuple[np.ndarray, np.ndarray] | None,
+    trails: list[deque[tuple[int, int] | None]],
+) -> None:
+    height, width = frame.shape[:2]
+    points: list[tuple[int, int] | None] = []
+    if detected is None:
+        features = valid = None
+    else:
+        features, valid = detected
+        features = features.reshape(len(FEATURE_KEYPOINTS), 2)
+
+    for index, trail in enumerate(trails):
+        point = None
+        if features is not None and valid is not None and valid[index]:
+            x, y = features[index]
+            if np.isfinite(x) and np.isfinite(y):
+                point = (
+                    int(np.clip(np.rint(x * width), 0, width - 1)),
+                    int(np.clip(np.rint(y * height), 0, height - 1)),
+                )
+        trail.append(point)
+        points.append(point)
+
+    for start_index, end_index in POSE_CONNECTIONS:
+        start, end = points[start_index], points[end_index]
+        if start is not None and end is not None:
+            cv2.line(frame, start, end, (255, 180, 0), 1, cv2.LINE_AA)
+
+    for trail in trails:
+        history = list(trail)
+        segment_count = max(1, len(history) - 1)
+        for index, (start, end) in enumerate(zip(history, history[1:]), 1):
+            if start is not None and end is not None:
+                intensity = 60 + int(170 * index / segment_count)
+                cv2.line(
+                    frame,
+                    start,
+                    end,
+                    (0, intensity, 255),
+                    1,
+                    cv2.LINE_AA,
+                )
+
+    for point in points:
+        if point is not None:
+            cv2.circle(
+                frame,
+                point,
+                POSE_POINT_RADIUS,
+                (0, 255, 255),
+                -1,
+                cv2.LINE_AA,
+            )
+
+
 def predict_word(
     model: SignLanguageLSTM,
     sequence: list[np.ndarray],
@@ -254,15 +319,20 @@ def run_camera(camera_index: int = 0) -> None:
     print(f"Camera active at approximately {reported_fps:.1f} FPS. Press q to quit.")
     print(
         f"Motion threshold: {MOTION_THRESHOLD:.2f} normalized coordinate units; "
-        f"sequence length: {MIN_SEQUENCE_FRAMES}-{MAX_SEQUENCE_FRAMES} frames."
+        f"motion-only sliding window: {MAX_SEQUENCE_FRAMES} frames; "
+        f"prediction stride: {PREDICTION_STRIDE} motion frames."
     )
 
-    sequence: list[np.ndarray] = []
+    sequence: deque[np.ndarray] = deque(maxlen=MAX_SEQUENCE_FRAMES)
     reference_features: np.ndarray | None = None
     reference_valid: np.ndarray | None = None
     last_motion_time: float | None = None
     prediction_emitted = False
+    motion_frames_since_prediction = 0
     last_prediction: str | None = None
+    pose_trails = [
+        deque(maxlen=POSE_TRAIL_LENGTH) for _ in FEATURE_KEYPOINTS
+    ]
 
     try:
         while True:
@@ -279,6 +349,7 @@ def run_camera(camera_index: int = 0) -> None:
             )
             now = time.monotonic()
             detected = extract_features(results[0], width, height) if results else None
+            draw_pose_motion(frame, detected, pose_trails)
 
             rearm_timeout = (
                 POST_PREDICTION_REARM_SECONDS
@@ -291,7 +362,7 @@ def run_camera(camera_index: int = 0) -> None:
                 and now - last_motion_time >= rearm_timeout
             ):
                 if len(sequence) >= MIN_SEQUENCE_FRAMES and not prediction_emitted:
-                    word, confidence = predict_word(classifier, sequence, device)
+                    word, confidence = predict_word(classifier, list(sequence), device)
                     last_prediction = word
                     print(f"Predicted sign: {word} ({confidence:.1%})")
                 elif not prediction_emitted:
@@ -305,6 +376,7 @@ def run_camera(camera_index: int = 0) -> None:
                 reference_valid = None
                 last_motion_time = None
                 prediction_emitted = False
+                motion_frames_since_prediction = 0
 
             if detected is not None:
                 features, valid = detected
@@ -327,20 +399,26 @@ def run_camera(camera_index: int = 0) -> None:
                     reference_features = features.copy()
                     reference_valid = valid.copy()
                     last_motion_time = now
+                    sequence.append(features.copy())
 
-                    if len(sequence) < MAX_SEQUENCE_FRAMES:
-                        sequence.append(features.copy())
+                    if len(sequence) == MAX_SEQUENCE_FRAMES:
+                        if prediction_emitted:
+                            motion_frames_since_prediction += 1
+                        if (
+                            not prediction_emitted
+                            or motion_frames_since_prediction >= PREDICTION_STRIDE
+                        ):
+                            word, confidence = predict_word(
+                                classifier,
+                                list(sequence),
+                                device,
+                            )
+                            last_prediction = word
+                            print(f"Predicted sign: {word} ({confidence:.1%})")
+                            prediction_emitted = True
+                            motion_frames_since_prediction = 0
 
-                    if (
-                        len(sequence) == MAX_SEQUENCE_FRAMES
-                        and not prediction_emitted
-                    ):
-                        word, confidence = predict_word(classifier, sequence, device)
-                        last_prediction = word
-                        print(f"Predicted sign: {word} ({confidence:.1%})")
-                        prediction_emitted = True
-
-            status = f"CAMERA ACTIVE | sequence frames: {len(sequence)}/{MAX_SEQUENCE_FRAMES}"
+            status = f"CAMERA ACTIVE | motion window: {len(sequence)}/{MAX_SEQUENCE_FRAMES}"
             if prediction_emitted:
                 status += " | waiting for next sign"
             cv2.putText(
