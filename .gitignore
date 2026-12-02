@@ -30,12 +30,9 @@ analysis_benchmark.json
 .packages.generated
 
 # Flutter/Dart/Pub related
-<<<<<<< HEAD
 # Keep application lockfiles under version control for reproducible Flutter builds.
 !pubspec.lock
 !**/pubspec.lock
-=======
->>>>>>> ca36ea1 (Initial commit)
 **/doc/api/
 .dart_tool/
 .flutter-plugins
@@ -127,7 +124,6 @@ app.*.symbols
 !**/ios/**/default.perspectivev3
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 !/dev/ci/**/Gemfile.lock
-<<<<<<< HEAD
 
 # Secrets and local configuration
 .env
@@ -195,5 +191,3 @@ checkpoints/
 /intelligent-inputs/sign-recognition/Data collection & Investigation/Visualizations/
 /intelligent-inputs/sign-recognition/Data collection & Investigation/Data Product/video_keypoint_coordinates_translated_augmented.csv
 /intelligent-inputs/sign-recognition/Data collection & Investigation/Data Product/
-=======
->>>>>>> ca36ea1 (Initial commit)
