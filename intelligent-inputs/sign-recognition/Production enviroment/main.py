@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import itertools
 import time
 from collections import deque
 from pathlib import Path
@@ -259,7 +260,7 @@ def draw_pose_motion(
     for trail in trails:
         history = list(trail)
         segment_count = max(1, len(history) - 1)
-        for index, (start, end) in enumerate(zip(history, history[1:]), 1):
+        for index, (start, end) in enumerate(itertools.pairwise(history), 1):
             if start is not None and end is not None:
                 intensity = 60 + int(170 * index / segment_count)
                 cv2.line(
